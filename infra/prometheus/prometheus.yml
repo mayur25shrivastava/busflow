@@ -1,0 +1,12 @@
+# Minimal scrape config. Start with:  docker run -p 9090:9090 -v $PWD/infra/prometheus:/etc/prometheus prom/prometheus
+# Set METRICS_TOKEN on the API (required in production) and put the same value below.
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: busflow-api
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials: replace-with-your-METRICS_TOKEN
+    static_configs:
+      - targets: ["api:4000"]

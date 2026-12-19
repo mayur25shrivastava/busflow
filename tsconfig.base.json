@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "baseUrl": ".",
+    "paths": {
+      "@busflow/shared": ["packages/shared/src/index.ts"],
+      "@busflow/observability": ["packages/observability/src/index.ts"],
+      "@busflow/inventory": ["packages/inventory/src/index.ts"],
+      "@busflow/state-machine": ["packages/state-machine/src/index.ts"]
+    }
+  }
+}

@@ -1,0 +1,127 @@
+# Whole stack for local use:   cp .env.example .env   (set JWT_ACCESS_SECRET)   then   docker compose up --build
+# API: http://localhost:4000   readiness: http://localhost:4000/ready
+services:
+  mongo:
+    image: mongo:7
+    # A single-node replica set. Multi-document transactions (used from Phase 3) require one.
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      # Initiates the replica set the first time it runs, then reports healthy once rs.status() works.
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}).ok }"
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MONGO_URL: mongodb://mongo:27017/busflow?replicaSet=rs0
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env (32+ characters)}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?set WEBHOOK_SECRET in .env (16+ characters)}
+      HOLD_TTL_SECONDS: ${HOLD_TTL_SECONDS:-300}
+      PAYMENT_WINDOW_SECONDS: ${PAYMENT_WINDOW_SECONDS:-600}
+      SWEEP_INTERVAL_SECONDS: ${SWEEP_INTERVAL_SECONDS:-15}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-5}
+      QUEUE_VISIBILITY_SECONDS: ${QUEUE_VISIBILITY_SECONDS:-30}
+      OUTBOX_POLL_MS: ${OUTBOX_POLL_MS:-500}
+      OFFER_TTL_SECONDS: ${OFFER_TTL_SECONDS:-600}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-0}
+      WAITING_ROOM_ADMISSION_SECONDS: ${WAITING_ROOM_ADMISSION_SECONDS:-600}
+      WAITING_ROOM_STALE_SECONDS: ${WAITING_ROOM_STALE_SECONDS:-20}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+    ports:
+      - "4000:4000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    stop_grace_period: 15s # longer than the API's 10 s forced-shutdown timer
+    restart: unless-stopped
+
+  # The React app behind nginx; /api is proxied to the API (one origin, SSE-safe). http://localhost:8080
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "8080:8080"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  # Same image as the API, different entry point. Scale with: docker compose up --scale worker=3
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["node", "dist/worker.js"]
+    healthcheck:
+      disable: true # no HTTP port; liveness is the process itself
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MONGO_URL: mongodb://mongo:27017/busflow?replicaSet=rs0
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env (32+ characters)}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?set WEBHOOK_SECRET in .env (16+ characters)}
+      HOLD_TTL_SECONDS: ${HOLD_TTL_SECONDS:-300}
+      PAYMENT_WINDOW_SECONDS: ${PAYMENT_WINDOW_SECONDS:-600}
+      SWEEP_INTERVAL_SECONDS: ${SWEEP_INTERVAL_SECONDS:-15}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-5}
+      QUEUE_VISIBILITY_SECONDS: ${QUEUE_VISIBILITY_SECONDS:-30}
+      OUTBOX_POLL_MS: ${OUTBOX_POLL_MS:-500}
+      OFFER_TTL_SECONDS: ${OFFER_TTL_SECONDS:-600}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-0}
+      WAITING_ROOM_ADMISSION_SECONDS: ${WAITING_ROOM_ADMISSION_SECONDS:-600}
+      WAITING_ROOM_STALE_SECONDS: ${WAITING_ROOM_STALE_SECONDS:-20}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    stop_grace_period: 20s # the worker waits up to 15 s for in-flight jobs
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
+  redis-data:

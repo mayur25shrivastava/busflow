@@ -1,0 +1,20 @@
+{
+  "name": "@busflow/queue",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Redis-backed job queue (sorted sets + Lua). No domain imports: usable on its own.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "ioredis": "^5.4.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "vitest": "^2.1.0"
+  }
+}

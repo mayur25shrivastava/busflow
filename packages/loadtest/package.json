@@ -1,0 +1,26 @@
+{
+  "name": "@busflow/loadtest",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Traffic simulator, mock payment gateway, chaos controls and the invariant checker for BusFlow.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "bin": { "busflow-sim": "src/cli.ts" },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "gateway": "tsx src/gateway/main.ts",
+    "sim": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@busflow/inventory": "workspace:*",
+    "@busflow/state-machine": "workspace:*",
+    "ioredis": "^5.4.1",
+    "mongodb": "^6.10.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "vitest": "^2.1.0"
+  }
+}
